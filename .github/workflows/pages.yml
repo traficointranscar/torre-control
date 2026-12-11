@@ -13,15 +13,14 @@ concurrency:
   group: pages-v2
   cancel-in-progress: true
 jobs:
-  publicar:
+  preparar:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      cambio: ${{ steps.datos.outputs.cambio }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
       - run: pip install -q cryptography
       - name: Traer datos de OneDrive y cifrarlos
@@ -46,11 +45,21 @@ jobs:
             git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit --allow-empty -q -m "Mantener activo el flujo programado" && git push -q
           fi
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
         if: steps.datos.outputs.cambio == 'si'
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: steps.datos.outputs.cambio == 'si'
-        with: { path: _site }
+        with:
+          path: _site
+          include-hidden-files: true
+  publicar:
+    needs: preparar
+    if: needs.preparar.outputs.cambio == 'si'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
-        if: steps.datos.outputs.cambio == 'si'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
